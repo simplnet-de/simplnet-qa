@@ -20,10 +20,14 @@ defmodule StubsWeb.Router do
     get "/", PageController, :home
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", StubsWeb do
-  #   pipe_through :api
-  # end
+  # API routes
+  scope "/api", StubsWeb do
+    pipe_through :api
+
+    # Health checks
+    get "/health", HealthController, :index
+    get "/health/ready", HealthController, :ready
+  end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:stubs, :dev_routes) do

@@ -14,6 +14,7 @@ defmodule Stubs.Application do
       {Phoenix.PubSub, name: Stubs.PubSub},
       # Stub Framework components
       Stubs.Framework.ConfigManager,
+      Stubs.Framework.StateManager,
       {Oban, Application.fetch_env!(:stubs, Oban)},
       # Start to serve requests, typically the last entry
       StubsWeb.Endpoint
