@@ -27,6 +27,9 @@ defmodule StubsWeb.Router do
     # Health checks
     get "/health", HealthController, :index
     get "/health/ready", HealthController, :ready
+
+    # TAL Availability Check
+    post "/availability/check", AvailabilityController, :check
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
