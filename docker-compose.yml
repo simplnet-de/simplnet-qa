@@ -1,0 +1,117 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database for stub state
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: simplnet_qa
+      POSTGRES_PASSWORD: simplnet_qa_dev
+      POSTGRES_DB: stubs_dev
+    ports:
+      - "5433:5432"  # Use 5433 to avoid conflict with other SimplNet services
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U simplnet_qa"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - qa_network
+
+  # Phoenix Stub Server (API + Admin UI)
+  stub-server:
+    build:
+      context: ./stub-server
+      dockerfile: Dockerfile
+    ports:
+      - "4001:4001"  # API Endpoint
+      - "4002:4002"  # Admin UI
+    environment:
+      DATABASE_URL: "postgresql://simplnet_qa:simplnet_qa_dev@postgres:5432/stubs_dev"
+      SECRET_KEY_BASE: "dev_secret_key_base_change_in_production"
+      PHX_HOST: "localhost"
+      PHX_PORT: "4001"
+      ADMIN_PORT: "4002"
+      MIX_ENV: "dev"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./stub-server:/app
+      - stub_deps:/app/deps
+      - stub_build:/app/_build
+    command: >
+      sh -c "mix deps.get &&
+             mix ecto.create &&
+             mix ecto.migrate &&
+             mix phx.server"
+    networks:
+      - qa_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4001/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Loki (Log Aggregation) - Optional for observability
+  loki:
+    image: grafana/loki:2.9.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - qa_network
+    profiles:
+      - observability
+
+  # Prometheus (Metrics Collection) - Optional for observability
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    networks:
+      - qa_network
+    profiles:
+      - observability
+
+  # Grafana (Monitoring Dashboard) - Optional for observability
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "admin"
+      GF_SECURITY_ADMIN_USER: "admin"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./observability/grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - qa_network
+    profiles:
+      - observability
+
+volumes:
+  postgres_data:
+    driver: local
+  stub_deps:
+    driver: local
+  stub_build:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  qa_network:
+    driver: bridge

@@ -1,0 +1,291 @@
+version: '3'
+
+vars:
+  STUB_DIR: ./stub-server
+  E2E_DIR: ./e2e-tests
+  PERF_DIR: ./performance
+
+tasks:
+  # ============================================================================
+  # General Tasks
+  # ============================================================================
+
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  setup:
+    desc: Initial setup - install all dependencies
+    cmds:
+      - task: stub:setup
+      - echo "✅ SimplNet QA setup complete!"
+
+  clean:
+    desc: Clean all build artifacts and dependencies
+    cmds:
+      - task: stub:clean
+      - docker compose down -v
+      - echo "✅ Cleanup complete"
+
+  # ============================================================================
+  # Docker Compose Tasks
+  # ============================================================================
+
+  up:
+    desc: Start all services with Docker Compose
+    cmds:
+      - docker compose up -d
+      - echo "✅ Services started:"
+      - echo "   - Stub API: http://localhost:4001"
+      - echo "   - Admin UI: http://localhost:4002"
+      - echo "   - PostgreSQL: localhost:5433"
+
+  up:obs:
+    desc: Start all services including observability stack
+    cmds:
+      - docker compose --profile observability up -d
+      - echo "✅ Services started (with observability):"
+      - echo "   - Stub API: http://localhost:4001"
+      - echo "   - Admin UI: http://localhost:4002"
+      - echo "   - Grafana: http://localhost:3000 (admin/admin)"
+      - echo "   - Prometheus: http://localhost:9090"
+      - echo "   - Loki: http://localhost:3100"
+
+  down:
+    desc: Stop all services
+    cmds:
+      - docker compose down
+      - echo "✅ Services stopped"
+
+  logs:
+    desc: Follow logs from all services
+    cmds:
+      - docker compose logs -f
+
+  logs:stub:
+    desc: Follow logs from stub-server only
+    cmds:
+      - docker compose logs -f stub-server
+
+  ps:
+    desc: Show running services
+    cmds:
+      - docker compose ps
+
+  # ============================================================================
+  # Stub Server Tasks
+  # ============================================================================
+
+  stub:setup:
+    desc: Setup stub-server (install dependencies)
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix local.hex --force
+      - mix local.rebar --force
+      - mix deps.get
+      - echo "✅ Stub server dependencies installed"
+
+  stub:start:
+    desc: Start stub-server locally (without Docker)
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix phx.server
+
+  stub:test:
+    desc: Run all stub-server tests
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix test
+
+  stub:test:watch:
+    desc: Run stub-server tests in watch mode
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix test.watch
+
+  stub:coverage:
+    desc: Generate test coverage report
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix coveralls.html
+      - echo "✅ Coverage report: {{.STUB_DIR}}/cover/excoveralls.html"
+
+  stub:format:
+    desc: Format Elixir code
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix format
+
+  stub:lint:
+    desc: Run Credo linter
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix credo --strict
+
+  stub:dialyzer:
+    desc: Run Dialyzer type checking
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix dialyzer
+
+  stub:db:create:
+    desc: Create database
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix ecto.create
+
+  stub:db:migrate:
+    desc: Run database migrations
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix ecto.migrate
+
+  stub:db:reset:
+    desc: Drop, create, and migrate database
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix ecto.reset
+      - echo "✅ Database reset complete"
+
+  stub:db:seed:
+    desc: Seed database with test data
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix run priv/repo/seeds.exs
+      - echo "✅ Database seeded"
+
+  stub:clean:
+    desc: Clean stub-server build artifacts
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix clean
+      - rm -rf _build deps
+      - echo "✅ Stub server cleaned"
+
+  stub:routes:
+    desc: Show all HTTP routes
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - mix phx.routes
+
+  stub:console:
+    desc: Start IEx console with application loaded
+    dir: "{{.STUB_DIR}}"
+    cmds:
+      - iex -S mix
+
+  # ============================================================================
+  # E2E Test Tasks (Future)
+  # ============================================================================
+
+  e2e:install:
+    desc: Install Playwright and dependencies
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npm install
+      - npx playwright install
+      - echo "✅ E2E tests setup complete"
+
+  e2e:test:
+    desc: Run all E2E tests
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npx playwright test
+
+  e2e:test:headed:
+    desc: Run E2E tests in headed mode (visible browser)
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npx playwright test --headed
+
+  e2e:ui:
+    desc: Open Playwright UI for interactive testing
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npx playwright test --ui
+
+  e2e:report:
+    desc: Show last test report
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npx playwright show-report
+
+  e2e:debug:
+    desc: Run tests in debug mode
+    dir: "{{.E2E_DIR}}"
+    cmds:
+      - npx playwright test --debug
+
+  # ============================================================================
+  # Performance Test Tasks (Future)
+  # ============================================================================
+
+  perf:load:
+    desc: Run load test (k6)
+    dir: "{{.PERF_DIR}}"
+    cmds:
+      - k6 run scripts/load-test.js
+
+  perf:stress:
+    desc: Run stress test (k6)
+    dir: "{{.PERF_DIR}}"
+    cmds:
+      - k6 run scripts/stress-test.js
+
+  perf:spike:
+    desc: Run spike test (k6)
+    dir: "{{.PERF_DIR}}"
+    cmds:
+      - k6 run scripts/spike-test.js
+
+  perf:soak:
+    desc: Run soak test (k6)
+    dir: "{{.PERF_DIR}}"
+    cmds:
+      - k6 run scripts/soak-test.js
+
+  # ============================================================================
+  # CI/CD Tasks
+  # ============================================================================
+
+  ci:test:
+    desc: Run all tests (used in CI)
+    cmds:
+      - task: stub:test
+      - echo "✅ All tests passed"
+
+  ci:lint:
+    desc: Run all linters (used in CI)
+    cmds:
+      - task: stub:format
+      - task: stub:lint
+      - echo "✅ All linters passed"
+
+  ci:check:
+    desc: Run all checks before commit
+    cmds:
+      - task: ci:lint
+      - task: ci:test
+      - echo "✅ Pre-commit checks passed"
+
+  # ============================================================================
+  # Utility Tasks
+  # ============================================================================
+
+  health:
+    desc: Check health of all services
+    cmds:
+      - echo "🏥 Checking service health..."
+      - curl -f http://localhost:4001/api/health || echo "❌ Stub API not responding"
+      - curl -f http://localhost:4002 || echo "❌ Admin UI not responding"
+      - pg_isready -h localhost -p 5433 -U simplnet_qa || echo "❌ PostgreSQL not responding"
+
+  reset:
+    desc: Full reset - stop services, clean, and restart
+    cmds:
+      - task: down
+      - task: clean
+      - task: setup
+      - task: up
+      - echo "✅ Full reset complete"
