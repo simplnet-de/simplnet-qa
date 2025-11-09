@@ -105,9 +105,9 @@ def start_test_session():
     pane.cmd('set-option', '-p', '@persona', 'test')
     time.sleep(0.5)
 
-    # Start Claude
-    print(f"🚀 Starting Claude in session {SESSION_NAME}...")
-    pane.send_keys('claude', enter=True)
+    # Start Claude with bypassPermissions mode
+    print(f"🚀 Starting Claude in session {SESSION_NAME} (with --permission-mode bypassPermissions)...")
+    pane.send_keys('claude --permission-mode bypassPermissions', enter=True)
     time.sleep(5)
 
     return server, session, pane
