@@ -34,10 +34,14 @@ defmodule Stubs.DataCase do
 
   @doc """
   Sets up the sandbox based on the test tags.
+  Only runs if the Repo is actually started (DB available).
   """
   def setup_sandbox(tags) do
-    pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Stubs.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    # Only set up sandbox if Repo is running (DB mode enabled)
+    if Process.whereis(Stubs.Repo) do
+      pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Stubs.Repo, shared: not tags[:async])
+      on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+    end
   end
 
   @doc """
